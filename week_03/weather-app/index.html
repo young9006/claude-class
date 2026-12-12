@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오늘의 날씨</title>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <!-- 모든 CDN 버전 고정 (Babel은 반드시 7.x) -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+    @keyframes shimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
+    .animate-float { animation: float 4s ease-in-out infinite; }
+    .animate-fade-up { animation: fadeUp .45s ease-out both; }
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.08) 100%);
+      background-size: 800px 100%; animation: shimmer 1.3s linear infinite;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-float, .animate-fade-up, .skeleton { animation: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-900 antialiased">
+  <div id="root"></div>
+  <script type="text/babel">
+    // ========================================
+    // React Hooks Destructuring
+    // ========================================
+    const { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } = React;
+
+    // ========================================
+    // 📡 API Config & Constants
+    // ========================================
+    const API_BASE_URL = '/api';
+
+    const CONDITIONS = {
+      sunny:   { label: '맑음',     icon: '☀️', bg: 'from-sky-400 via-sky-500 to-blue-600' },
+      partly:  { label: '구름 조금', icon: '⛅', bg: 'from-sky-500 via-blue-500 to-indigo-600' },
+      cloudy:  { label: '흐림',     icon: '☁️', bg: 'from-slate-400 via-slate-500 to-slate-700' },
+      rain:    { label: '비',       icon: '🌧️', bg: 'from-slate-600 via-blue-800 to-slate-900' },
+      storm:   { label: '뇌우',     icon: '⛈️', bg: 'from-indigo-900 via-slate-800 to-gray-900' },
+      snow:    { label: '눈',       icon: '❄️', bg: 'from-blue-200 via-slate-300 to-blue-500' },
+      fog:     { label: '안개',     icon: '🌫️', bg: 'from-gray-400 via-slate-500 to-gray-600' },
+      night:   { label: '맑은 밤',  icon: '🌙', bg: 'from-indigo-900 via-purple-900 to-slate-900' },
+    };
+
+    // 처음 실행할 때의 즐겨찾기 (이후에는 localStorage에 저장된 값 사용)
+    const DEFAULT_FAVORITES = [
+      { id: '37.57,126.98', name: '서울', country: '대한민국', lat: 37.5665, lon: 126.9780 },
+      { id: '35.18,129.08', name: '부산', country: '대한민국', lat: 35.1796, lon: 129.0756 },
+      { id: '33.50,126.53', name: '제주', country: '대한민국', lat: 33.4996, lon: 126.5312 },
+    ];
+
+    // 서버 응답 형태: { success, data, message? }
+    async function apiGet(endpoint, params = {}, signal) {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
+      let res;
+      try {
+        res = await fetch(`${API_BASE_URL}${endpoint}${qs ? `?${qs}` : ''}`, { signal });
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        throw new Error('서버에 연결할 수 없어요. server.js가 실행 중인지 확인해 주세요.');
+      }
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.success) throw new Error(body?.message || `요청에 실패했어요 (${res.status})`);
+      return body.data;
+    }
+
+    const fetchWeather = (city, signal) =>
+      apiGet('/weather', { lat: city.lat, lon: city.lon, name: city.name, country: city.country }, signal);
+
+    // ========================================
+    // 🔧 Utils
+    // ========================================
+    const toUnit = (c, unit) => (unit === 'F' ? Math.round(c * 9 / 5 + 32) : c);
+
+    // 초미세먼지(PM2.5) 환경부 기준 (µg/m³)
+    function pm25Info(v) {
+      if (v == null) return { label: '정보 없음', color: 'bg-white/40', text: 'text-white/70' };
+      if (v <= 15) return { label: '좋음', color: 'bg-emerald-400', text: 'text-emerald-200' };
+      if (v <= 35) return { label: '보통', color: 'bg-yellow-300', text: 'text-yellow-100' };
+      if (v <= 75) return { label: '나쁨', color: 'bg-orange-400', text: 'text-orange-200' };
+      return { label: '매우 나쁨', color: 'bg-red-500', text: 'text-red-200' };
+    }
+
+    // ========================================
+    // 🧠 Settings Context (단위 · 즐겨찾기 전역 상태)
+    // ========================================
+    const SettingsContext = createContext(null);
+
+    function usePersistentState(key, initial) {
+      const [value, setValue] = useState(() => {
+        try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : initial; }
+        catch { return initial; }
+      });
+      useEffect(() => {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      }, [key, value]);
+      return [value, setValue];
+    }
+
+    function SettingsProvider({ children }) {
+      const [unit, setUnit] = usePersistentState('weather.unit', 'C');
+      const [favorites, setFavorites] = usePersistentState('weather.v2.favorites', DEFAULT_FAVORITES);
+      const isFavorite = useCallback(id => favorites.some(f => f.id === id), [favorites]);
+      const toggleFavorite = useCallback(city => {
+        const { id, name, country, lat, lon } = city;
+        setFavorites(prev => (prev.some(f => f.id === id) ? prev.filter(f => f.id !== id) : [...prev, { id, name, country, lat, lon }]));
+      }, [setFavorites]);
+      const value = useMemo(() => ({ unit, setUnit, favorites, isFavorite, toggleFavorite }), [unit, setUnit, favorites, isFavorite, toggleFavorite]);
+      return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+    }
+
+    const useSettings = () => useContext(SettingsContext);
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    function Button({ children, variant = 'primary', size = 'md', disabled = false, onClick, className = '', ...rest }) {
+      const variants = {
+        primary: 'bg-white text-slate-900 hover:bg-white/90',
+        secondary: 'bg-white/15 text-white hover:bg-white/25 backdrop-blur',
+        danger: 'bg-red-500 text-white hover:bg-red-600',
+        ghost: 'bg-transparent text-white hover:bg-white/10',
+      };
+      const sizes = { sm: 'px-3 py-1.5 text-sm', md: 'px-4 py-2 text-sm', lg: 'px-6 py-3 text-base' };
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={disabled}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-40 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+          {...rest}
+        >
+          {children}
+        </button>
+      );
+    }
+
+    function Input({ type = 'text', label, value, onChange, placeholder, error, disabled = false, className = '', ...rest }) {
+      const id = useRef(`input-${Math.random().toString(36).slice(2, 8)}`).current;
+      return (
+        <div className={className}>
+          {label && <label htmlFor={id} className="mb-1 block text-sm text-white/80">{label}</label>}
+          <input
+            id={id}
+            type={type}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            disabled={disabled}
+            aria-invalid={!!error}
+            className={`w-full rounded-xl border bg-white/10 px-4 py-2.5 text-white placeholder-white/50 outline-none backdrop-blur transition focus:bg-white/20 focus:ring-2 focus:ring-white/60 ${error ? 'border-red-300' : 'border-white/20'}`}
+            {...rest}
+          />
+          {error && <p className="mt-1 text-xs text-red-200">{error}</p>}
+        </div>
+      );
+    }
+
+    function Card({ children, className = '', ...rest }) {
+      return (
+        <section className={`rounded-3xl border border-white/15 bg-white/10 p-5 shadow-xl shadow-black/10 backdrop-blur-md ${className}`} {...rest}>
+          {children}
+        </section>
+      );
+    }
+
+    function Badge({ children, className = '' }) {
+      return <span className={`inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white ${className}`}>{children}</span>;
+    }
+
+    function Modal({ isOpen, onClose, title, children, size = 'md' }) {
+      const sizes = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl' };
+      const panelRef = useRef(null);
+      useEffect(() => {
+        if (!isOpen) return;
+        const onKey = e => e.key === 'Escape' && onClose();
+        document.addEventListener('keydown', onKey);
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
+        return () => {
+          document.removeEventListener('keydown', onKey);
+          document.body.style.overflow = prevOverflow;
+        };
+      }, [isOpen, onClose]);
+      if (!isOpen) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+          <div
+            ref={panelRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            onClick={e => e.stopPropagation()}
+            className={`animate-fade-up w-full ${sizes[size]} rounded-3xl bg-slate-800/95 p-6 text-white shadow-2xl outline-none`}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{title}</h2>
+              <Button variant="ghost" size="sm" onClick={onClose} aria-label="닫기">✕</Button>
+            </div>
+            {children}
+          </div>
+        </div>
+      );
+    }
+
+    function SegmentedControl({ options, value, onChange, label }) {
+      return (
+        <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl bg-white/15 p-1 backdrop-blur">
+          {options.map(opt => (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={value === opt.value}
+              onClick={() => onChange(opt.value)}
+              className={`rounded-lg px-3 py-1 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${value === opt.value ? 'bg-white text-slate-900 shadow' : 'text-white/80 hover:text-white'}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    function Skeleton({ className = '' }) {
+      return <div className={`skeleton rounded-2xl ${className}`} aria-hidden="true" />;
+    }
+
+    // ========================================
+    // 🧩 Common/Layout Components
+    // ========================================
+    function Header({ onOpenSearch }) {
+      const { unit, setUnit } = useSettings();
+      return (
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="text-lg font-bold tracking-tight text-white">🌤️ 오늘의 날씨</h1>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={onOpenSearch} aria-label="도시 검색">
+              🔍 <span className="hidden sm:inline">도시 검색</span>
+            </Button>
+            <SegmentedControl
+              label="온도 단위"
+              value={unit}
+              onChange={setUnit}
+              options={[{ value: 'C', label: '°C' }, { value: 'F', label: '°F' }]}
+            />
+          </div>
+        </header>
+      );
+    }
+
+    function FavoriteTabs({ selectedId, onSelect }) {
+      const { favorites: favCities } = useSettings();
+      if (favCities.length === 0) {
+        return <p className="text-sm text-white/70">⭐ 즐겨찾는 도시가 없어요. 도시 검색에서 추가해 보세요.</p>;
+      }
+      return (
+        <nav aria-label="즐겨찾는 도시" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {favCities.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onSelect(c)}
+              aria-current={selectedId === c.id ? 'true' : undefined}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${selectedId === c.id ? 'bg-white text-slate-900' : 'bg-white/15 text-white hover:bg-white/25'}`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </nav>
+      );
+    }
+
+    function Footer() {
+      return (
+        <footer className="pb-6 pt-2 text-center text-xs text-white/60">
+          날씨 데이터 제공: <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">OpenWeather</a> · 10분마다 갱신
+        </footer>
+      );
+    }
+
+    // ========================================
+    // 🌡️ Weather Section Components
+    // ========================================
+    function CurrentWeather({ data }) {
+      const { unit, isFavorite, toggleFavorite } = useSettings();
+      const { city, current, daily, localTime, updatedAt } = data;
+      const cond = CONDITIONS[current.condition] || CONDITIONS.cloudy;
+      const isFav = isFavorite(city.id);
+      return (
+        <div className="animate-fade-up flex flex-col items-center py-6 text-center text-white">
+          <div className="flex items-center gap-2">
+            <h2 className="text-3xl font-semibold sm:text-4xl">{city.name}</h2>
+            <button
+              type="button"
+              onClick={() => toggleFavorite(city)}
+              aria-pressed={isFav}
+              aria-label={isFav ? `${city.name} 즐겨찾기 해제` : `${city.name} 즐겨찾기 추가`}
+              className="rounded-full p-1 text-2xl transition hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {isFav ? '⭐' : '☆'}
+            </button>
+          </div>
+          <p className="mt-1 text-sm text-white/75">{city.country} · 현지 시각 {localTime} · 관측 {updatedAt}</p>
+          <div className="animate-float my-3 text-8xl drop-shadow-lg sm:text-9xl" aria-hidden="true">{cond.icon}</div>
+          <p className="text-7xl font-extralight tracking-tighter sm:text-8xl" aria-label={`현재 기온 ${toUnit(current.temp, unit)}도`}>
+            {toUnit(current.temp, unit)}°
+          </p>
+          <p className="mt-1 text-xl font-medium">{current.description || cond.label}</p>
+          <p className="mt-1 text-white/80">
+            최고 {toUnit(daily[0].high, unit)}° · 최저 {toUnit(daily[0].low, unit)}° · 체감 {toUnit(current.feelsLike, unit)}°
+          </p>
+        </div>
+      );
+    }
+
+    function HourlyForecast({ hourly }) {
+      const { unit } = useSettings();
+      const temps = hourly.map(h => toUnit(h.temp, unit));
+      const min = Math.min(...temps), max = Math.max(...temps);
+      const W = 64, H = 56, pad = 10;
+      const y = t => (max === min ? H / 2 : pad + (1 - (t - min) / (max - min)) * (H - pad * 2));
+      const points = temps.map((t, i) => `${i * W + W / 2},${y(t)}`).join(' ');
+
+      return (
+        <Card aria-labelledby="hourly-title">
+          <h3 id="hourly-title" className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/70">🕒 3시간 간격 예보</h3>
+          <div className="no-scrollbar overflow-x-auto" tabIndex={0} aria-label="시간별 예보, 좌우로 스크롤">
+            <div style={{ width: hourly.length * W }} className="text-white">
+              <div className="flex">
+                {hourly.map((h, i) => (
+                  <div key={i} style={{ width: W }} className="flex shrink-0 flex-col items-center gap-1">
+                    <span className={`text-xs ${i === 0 ? 'font-bold' : 'text-white/80'}`}>{h.label}</span>
+                    <span className="text-2xl" aria-hidden="true">{CONDITIONS[h.condition].icon}</span>
+                    <span className="h-4 text-[11px] text-sky-200">{h.pop >= 30 ? `${h.pop}%` : ''}</span>
+                  </div>
+                ))}
+              </div>
+              <svg width={hourly.length * W} height={H} className="overflow-visible" aria-hidden="true">
+                <polyline points={points} fill="none" stroke="rgba(255,255,255,.7)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                {temps.map((t, i) => (
+                  <circle key={i} cx={i * W + W / 2} cy={y(t)} r={i === 0 ? 4 : 2.5} fill="white" />
+                ))}
+              </svg>
+              <div className="flex">
+                {temps.map((t, i) => (
+                  <span key={i} style={{ width: W }} className="shrink-0 text-center text-sm font-semibold">{t}°</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+
+    function DailyForecast({ daily, onSelectDay }) {
+      const { unit } = useSettings();
+      const allLow = Math.min(...daily.map(d => d.low));
+      const allHigh = Math.max(...daily.map(d => d.high));
+      const span = Math.max(1, allHigh - allLow);
+      return (
+        <Card aria-labelledby="daily-title">
+          <h3 id="daily-title" className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/70">📅 {daily.length}일 예보</h3>
+          <ul className="divide-y divide-white/10">
+            {daily.map((d, i) => {
+              const left = ((d.low - allLow) / span) * 100;
+              const width = ((d.high - d.low) / span) * 100;
+              return (
+                <li key={i}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDay(d)}
+                    className="grid w-full grid-cols-[4.5rem_2.5rem_2.5rem_1fr_2.5rem] items-center gap-2 rounded-xl px-1 py-2.5 text-left text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    aria-label={`${d.label} ${CONDITIONS[d.condition].label}, 최저 ${toUnit(d.low, unit)}도, 최고 ${toUnit(d.high, unit)}도. 자세히 보기`}
+                  >
+                    <span className="font-medium">{d.label}</span>
+                    <span className="text-center text-2xl" aria-hidden="true">{CONDITIONS[d.condition].icon}</span>
+                    <span className="text-right text-white/60">{toUnit(d.low, unit)}°</span>
+                    <span className="relative h-1.5 rounded-full bg-white/20" aria-hidden="true">
+                      <span
+                        className="absolute inset-y-0 rounded-full bg-gradient-to-r from-sky-300 via-yellow-300 to-orange-400"
+                        style={{ left: `${left}%`, width: `${Math.max(width, 6)}%` }}
+                      />
+                    </span>
+                    <span className="font-semibold">{toUnit(d.high, unit)}°</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      );
+    }
+
+    function DetailTile({ icon, title, value, sub, children }) {
+      return (
+        <Card className="flex flex-col gap-1 !p-4 text-white">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-white/70">{icon} {title}</h4>
+          <p className="text-2xl font-semibold">{value}</p>
+          {children}
+          {sub && <p className="text-xs text-white/75">{sub}</p>}
+        </Card>
+      );
+    }
+
+    function WeatherDetails({ current }) {
+      const { unit } = useSettings();
+      const pm = pm25Info(current.pm25);
+      return (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <DetailTile icon="🌡️" title="체감 온도" value={`${toUnit(current.feelsLike, unit)}°`}
+            sub={current.feelsLike < current.temp ? '바람 때문에 더 춥게 느껴져요' : '실제 기온과 비슷해요'} />
+          <DetailTile icon="💧" title="습도" value={`${current.humidity}%`}>
+            <div className="mt-1 h-1.5 rounded-full bg-white/20"><div className="h-full rounded-full bg-sky-300" style={{ width: `${current.humidity}%` }} /></div>
+          </DetailTile>
+          <DetailTile icon="💨" title="바람" value={`${current.wind} m/s`} sub={`${current.windDir}풍`} />
+          <DetailTile icon="☁️" title="구름" value={current.clouds != null ? `${current.clouds}%` : '–'} sub="하늘을 덮은 구름 비율" />
+          <DetailTile icon="😷" title="초미세먼지" value={current.pm25 != null ? `${current.pm25}` : '–'}>
+            <div className="flex items-center gap-2 text-xs">
+              <span className={`h-2.5 w-2.5 rounded-full ${pm.color}`} aria-hidden="true" />
+              <span className={pm.text}>{pm.label}</span>
+              {current.pm10 != null && <span className="text-white/60">· 미세먼지 {current.pm10}</span>}
+            </div>
+          </DetailTile>
+          <DetailTile icon="👁️" title="가시거리" value={current.visibility != null ? `${current.visibility} km` : '–'}
+            sub={current.visibility == null ? '정보 없음' : current.visibility < 1 ? '시야가 매우 좁아요' : '시야가 좋아요'} />
+          <DetailTile icon="🧭" title="기압" value={`${current.pressure}`} sub="hPa" />
+          <DetailTile icon="🌅" title="일출 · 일몰" value={current.sunrise} sub={`일몰 ${current.sunset}`} />
+        </div>
+      );
+    }
+
+    function LoadingView() {
+      return (
+        <div className="space-y-4" role="status" aria-label="날씨 정보를 불러오는 중">
+          <div className="flex flex-col items-center gap-3 py-6">
+            <Skeleton className="h-9 w-32" />
+            <Skeleton className="h-28 w-28 !rounded-full" />
+            <Skeleton className="h-20 w-40" />
+            <Skeleton className="h-5 w-56" />
+          </div>
+          <Skeleton className="h-44" />
+          <Skeleton className="h-80" />
+          <span className="sr-only">불러오는 중…</span>
+        </div>
+      );
+    }
+
+    function ErrorView({ message, onRetry }) {
+      return (
+        <Card className="mt-10 text-center text-white" role="alert">
+          <p className="text-5xl" aria-hidden="true">⚠️</p>
+          <p className="mt-3 font-semibold">날씨 정보를 불러오지 못했어요</p>
+          <p className="mt-1 text-sm text-white/75">{message}</p>
+          <Button className="mt-4" onClick={onRetry}>다시 시도</Button>
+        </Card>
+      );
+    }
+
+    // ========================================
+    // 🔍 City Search Modal
+    // ========================================
+    function CitySearchModal({ isOpen, onClose, onSelect, selectedId }) {
+      const { isFavorite, toggleFavorite } = useSettings();
+      const [query, setQuery] = useState('');
+      const [state, setState] = useState({ status: 'idle', results: [], error: null });
+      useEffect(() => { if (isOpen) setQuery(''); }, [isOpen]);
+
+      // 입력이 멈추고 350ms 뒤에 검색 (빈 검색어 → 추천 도시)
+      useEffect(() => {
+        if (!isOpen) return;
+        const controller = new AbortController();
+        setState(s => ({ ...s, status: 'loading', error: null }));
+        const timer = setTimeout(() => {
+          apiGet('/search', { q: query.trim() }, controller.signal)
+            .then(results => setState({ status: 'success', results, error: null }))
+            .catch(err => err.name !== 'AbortError' && setState({ status: 'error', results: [], error: err.message }));
+        }, query.trim() ? 350 : 0);
+        return () => { clearTimeout(timer); controller.abort(); };
+      }, [query, isOpen]);
+
+      const { status, results, error } = state;
+
+      return (
+        <Modal isOpen={isOpen} onClose={onClose} title="도시 검색">
+          <Input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="전 세계 도시 이름 (예: 부산, Paris)"
+            aria-label="도시 검색어"
+            autoFocus
+          />
+          <p className="mt-2 text-xs text-white/50">{query.trim() ? '검색 결과' : '추천 도시'}</p>
+          <ul className="no-scrollbar mt-1 max-h-80 space-y-1 overflow-y-auto" aria-busy={status === 'loading'}>
+            {status === 'loading' && results.length === 0 && (
+              <li className="py-10 text-center text-sm text-white/60" role="status">검색 중…</li>
+            )}
+            {status === 'error' && (
+              <li className="py-10 text-center text-sm text-red-200" role="alert">⚠️ {error}</li>
+            )}
+            {status === 'success' && results.length === 0 && (
+              <li className="py-10 text-center text-sm text-white/60">
+                🔎 ‘{query}’에 해당하는 도시가 없어요.<br />영문 이름으로도 검색해 보세요.
+              </li>
+            )}
+            {results.map(c => {
+              const isFav = isFavorite(c.id);
+              return (
+                <li key={c.id} className={`flex items-center gap-2 rounded-xl ${selectedId === c.id ? 'bg-white/10' : ''} ${status === 'loading' ? 'opacity-60' : ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => { onSelect(c); onClose(); }}
+                    className="flex flex-1 items-center justify-between rounded-xl px-3 py-2.5 text-left transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <span>
+                      <span className="font-medium">{c.name}</span>
+                      <span className="ml-2 text-xs text-white/60">{c.country}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(c)}
+                    aria-pressed={isFav}
+                    aria-label={isFav ? `${c.name} 즐겨찾기 해제` : `${c.name} 즐겨찾기 추가`}
+                    className="rounded-lg px-2 py-1 text-lg transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    {isFav ? '⭐' : '☆'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Modal>
+      );
+    }
+
+    function DayDetailModal({ day, onClose }) {
+      const { unit } = useSettings();
+      if (!day) return null;
+      const cond = CONDITIONS[day.condition] || CONDITIONS.cloudy;
+      const rows = [
+        ['🌡️ 최고 / 최저', `${toUnit(day.high, unit)}° / ${toUnit(day.low, unit)}°`],
+        ['☔ 강수 확률', `${day.pop}%`],
+        ['💧 습도', `${day.humidity}%`],
+        ['💨 최대 풍속', `${day.wind} m/s`],
+      ];
+      const tip = day.pop >= 60 ? '우산을 꼭 챙기세요 ☂️'
+        : day.condition === 'snow' ? '길이 미끄러울 수 있어요. 따뜻하게 입으세요 🧣'
+        : day.high <= 5 ? '쌀쌀해요. 두꺼운 외투를 준비하세요 🧥'
+        : '야외 활동하기 좋은 날이에요 🚶';
+      return (
+        <Modal isOpen={!!day} onClose={onClose} title={`${day.label} (${day.short}) 예보`} size="sm">
+          <div className="flex items-center gap-4">
+            <span className="text-6xl" aria-hidden="true">{cond.icon}</span>
+            <div>
+              <p className="text-2xl font-semibold">{cond.label}</p>
+              <Badge className="mt-1">{tip}</Badge>
+            </div>
+          </div>
+          <dl className="mt-5 divide-y divide-white/10">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex justify-between py-2.5 text-sm">
+                <dt className="text-white/70">{k}</dt>
+                <dd className="font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
+      );
+    }
+
+    // ========================================
+    // 📄 Page Components
+    // ========================================
+    function WeatherPage() {
+      const { favorites } = useSettings();
+      const [city, setCity] = usePersistentState('weather.v2.city', favorites[0] || DEFAULT_FAVORITES[0]);
+      const [state, setState] = useState({ status: 'loading', data: null, error: null });
+      const [searchOpen, setSearchOpen] = useState(false);
+      const [selectedDay, setSelectedDay] = useState(null);
+      const [reloadKey, setReloadKey] = useState(0);
+
+      useEffect(() => {
+        const controller = new AbortController();
+        setState(s => ({ ...s, status: 'loading', error: null }));
+        fetchWeather(city, controller.signal)
+          .then(data => setState({ status: 'success', data, error: null }))
+          .catch(err => err.name !== 'AbortError' && setState({ status: 'error', data: null, error: err.message }));
+        return () => controller.abort();
+      }, [city.id, reloadKey]);
+
+      const bg = state.data ? (CONDITIONS[state.data.current.condition] || CONDITIONS.cloudy).bg : 'from-slate-700 via-slate-800 to-slate-900';
+      const closeSearch = useCallback(() => setSearchOpen(false), []);
+      const closeDay = useCallback(() => setSelectedDay(null), []);
+
+      return (
+        <div className={`min-h-screen bg-gradient-to-b ${bg} transition-colors duration-700`}>
+          <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-5 sm:px-6">
+            <Header onOpenSearch={() => setSearchOpen(true)} />
+            <FavoriteTabs selectedId={city.id} onSelect={setCity} />
+
+            <main className="flex flex-col gap-4">
+              {state.status === 'loading' && <LoadingView />}
+              {state.status === 'error' && <ErrorView message={state.error} onRetry={() => setReloadKey(k => k + 1)} />}
+              {state.status === 'success' && (
+                <>
+                  <CurrentWeather data={state.data} />
+                  <HourlyForecast hourly={state.data.hourly} />
+                  <DailyForecast daily={state.data.daily} onSelectDay={setSelectedDay} />
+                  <WeatherDetails current={state.data.current} />
+                  <div className="flex justify-center">
+                    <Button variant="secondary" size="sm" onClick={() => setReloadKey(k => k + 1)}>🔄 새로고침</Button>
+                  </div>
+                </>
+              )}
+            </main>
+
+            <Footer />
+          </div>
+
+          <CitySearchModal isOpen={searchOpen} onClose={closeSearch} onSelect={setCity} selectedId={city.id} />
+          <DayDetailModal day={selectedDay} onClose={closeDay} />
+        </div>
+      );
+    }
+
+    // ========================================
+    // 🚀 App Component
+    // ========================================
+    function App() {
+      return (
+        <SettingsProvider>
+          <WeatherPage />
+        </SettingsProvider>
+      );
+    }
+
+    // ========================================
+    // Rendering
+    // ========================================
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

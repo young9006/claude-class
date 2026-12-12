@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bioluminescent Drift · 해파리 표류</title>
+    <meta name="claude:search" content="An animated generative art piece of glowing jellyfish pulsing and drifting through a dark ocean current. Sliders change the flow speed, current strength, jellyfish count, tentacle length, hue, color spread, saturation and glow. Seed controls reproduce or vary each sea. A p5.js bioluminescent jellyfish simulation.">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* Anthropic Brand Colors */
+        :root {
+            --anthropic-dark: #141413;
+            --anthropic-light: #faf9f5;
+            --anthropic-mid-gray: #b0aea5;
+            --anthropic-light-gray: #e8e6dc;
+            --anthropic-orange: #d97757;
+            --anthropic-blue: #6a9bcc;
+            --anthropic-green: #788c5d;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, var(--anthropic-light) 0%, #f5f3ee 100%);
+            min-height: 100vh;
+            color: var(--anthropic-dark);
+        }
+
+        .container {
+            display: flex;
+            min-height: 100vh;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(20, 20, 19, 0.1);
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .sidebar h1 {
+            font-family: 'Lora', serif;
+            font-size: 24px;
+            font-weight: 500;
+            color: var(--anthropic-dark);
+            margin-bottom: 8px;
+        }
+
+        .sidebar .subtitle {
+            color: var(--anthropic-mid-gray);
+            font-size: 14px;
+            margin-bottom: 32px;
+            line-height: 1.4;
+        }
+
+        /* Control Sections */
+        .control-section {
+            margin-bottom: 32px;
+        }
+
+        .control-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--anthropic-dark);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-section h3::before {
+            content: '•';
+            color: var(--anthropic-orange);
+            font-weight: bold;
+        }
+
+        /* Seed Controls */
+        .seed-input {
+            width: 100%;
+            background: var(--anthropic-light);
+            padding: 12px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--anthropic-light-gray);
+            text-align: center;
+        }
+
+        .seed-input:focus {
+            outline: none;
+            border-color: var(--anthropic-orange);
+            box-shadow: 0 0 0 2px rgba(217, 119, 87, 0.1);
+            background: white;
+        }
+
+        .seed-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .regen-button {
+            margin-bottom: 0;
+        }
+
+        /* Parameter Controls */
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--anthropic-dark);
+            margin-bottom: 8px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider-container input[type="range"] {
+            flex: 1;
+            height: 4px;
+            background: var(--anthropic-light-gray);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--anthropic-orange);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .slider-container input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            background: #c86641;
+        }
+
+        .slider-container input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: var(--anthropic-orange);
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .value-display {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: var(--anthropic-mid-gray);
+            min-width: 60px;
+            text-align: right;
+        }
+
+        /* Color Pickers */
+        .color-group {
+            margin-bottom: 16px;
+        }
+
+        .color-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--anthropic-mid-gray);
+            margin-bottom: 4px;
+        }
+
+        .color-picker-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .color-picker-container input[type="color"] {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+            padding: 0;
+        }
+
+        .color-value {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: var(--anthropic-mid-gray);
+        }
+
+        /* Buttons */
+        .button {
+            background: var(--anthropic-orange);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .button:hover {
+            background: #c86641;
+            transform: translateY(-1px);
+        }
+
+        .button:active {
+            transform: translateY(0);
+        }
+
+        .button.secondary {
+            background: var(--anthropic-blue);
+        }
+
+        .button.secondary:hover {
+            background: #5a8bb8;
+        }
+
+        .button.tertiary {
+            background: var(--anthropic-green);
+        }
+
+        .button.tertiary:hover {
+            background: #6b7b52;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .button-row .button {
+            flex: 1;
+        }
+
+        /* Canvas Area */
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+        }
+
+        #canvas-container {
+            width: 100%;
+            max-width: 1000px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(20, 20, 19, 0.1);
+            background: white;
+        }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: auto !important;
+        }
+
+        /* Loading State */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: var(--anthropic-mid-gray);
+        }
+
+        /* Responsive - Stack on mobile */
+        @media (max-width: 600px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            .canvas-area {
+                padding: 20px;
+            }
+        }
+
+        /* Hue slider: rainbow track */
+        #hue {
+            background: linear-gradient(to right,
+                hsl(0,75%,60%), hsl(60,75%,60%), hsl(120,75%,60%), hsl(180,75%,60%),
+                hsl(240,75%,60%), hsl(300,75%,60%), hsl(360,75%,60%)) !important;
+            height: 6px !important;
+            border-radius: 3px !important;
+        }
+
+        #canvas-container {
+            background: #04070f;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Control Sidebar -->
+        <div class="sidebar">
+            <h1>Bioluminescent Drift</h1>
+            <div class="subtitle">생물발광 표류 — 맥동하는 해파리들이 보이지 않는 해류를 따라 흐릅니다</div>
+
+            <!-- Seed Section (ALWAYS KEEP THIS) -->
+            <div class="control-section">
+                <h3>Seed</h3>
+                <input type="number" id="seed-input" class="seed-input" value="12345" onchange="updateSeed()">
+                <div class="seed-controls">
+                    <button class="button secondary" onclick="previousSeed()">← Prev</button>
+                    <button class="button secondary" onclick="nextSeed()">Next →</button>
+                </div>
+                <button class="button tertiary regen-button" onclick="randomSeedAndUpdate()">↻ Random</button>
+            </div>
+
+            <!-- Parameters Section -->
+            <div class="control-section">
+                <h3>움직임</h3>
+
+                <div class="control-group">
+                    <label>흐름 속도</label>
+                    <div class="slider-container">
+                        <input type="range" id="speed" min="0.1" max="3" step="0.05" value="1" oninput="updateParam('speed', this.value)">
+                        <span class="value-display" id="speed-value">1.00×</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>해류 세기</label>
+                    <div class="slider-container">
+                        <input type="range" id="current" min="0" max="2.5" step="0.05" value="1" oninput="updateParam('current', this.value)">
+                        <span class="value-display" id="current-value">1.00</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>해파리 수</label>
+                    <div class="slider-container">
+                        <input type="range" id="count" min="1" max="14" step="1" value="7" oninput="updateParam('count', this.value)">
+                        <span class="value-display" id="count-value">7</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>촉수 길이</label>
+                    <div class="slider-container">
+                        <input type="range" id="tentacleLength" min="0.3" max="2" step="0.05" value="1" oninput="updateParam('tentacleLength', this.value)">
+                        <span class="value-display" id="tentacleLength-value">1.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colors Section -->
+            <div class="control-section">
+                <h3>색</h3>
+
+                <div class="control-group">
+                    <label>색조</label>
+                    <div class="slider-container">
+                        <input type="range" id="hue" min="0" max="360" step="1" value="250" oninput="updateParam('hue', this.value)">
+                        <span class="value-display" id="hue-value">250°</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>색 다양성</label>
+                    <div class="slider-container">
+                        <input type="range" id="hueSpread" min="0" max="180" step="1" value="60" oninput="updateParam('hueSpread', this.value)">
+                        <span class="value-display" id="hueSpread-value">±60°</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>채도</label>
+                    <div class="slider-container">
+                        <input type="range" id="saturation" min="0" max="100" step="1" value="75" oninput="updateParam('saturation', this.value)">
+                        <span class="value-display" id="saturation-value">75%</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>발광 강도</label>
+                    <div class="slider-container">
+                        <input type="range" id="glow" min="0.2" max="2.5" step="0.05" value="1" oninput="updateParam('glow', this.value)">
+                        <span class="value-display" id="glow-value">1.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions Section (ALWAYS KEEP THIS) -->
+            <div class="control-section">
+                <h3>Actions</h3>
+                <div class="button-row" style="margin-bottom: 8px;">
+                    <button class="button" onclick="initializeSystem()">↻ Regenerate</button>
+                    <button class="button" onclick="resetParameters()">Reset</button>
+                </div>
+                <button class="button secondary" onclick="saveCanvas('jellyfish_seed_' + params.seed, 'png')">⤓ Download PNG</button>
+            </div>
+        </div>
+
+        <!-- Main Canvas Area -->
+        <div class="canvas-area">
+            <div id="canvas-container">
+                <div class="loading">Initializing generative art...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════════════
+        // PARAMETERS
+        // ═══════════════════════════════════════════════════════════════════════
+
+        let params = {
+            seed: 12345,
+            speed: 1.0,          // time multiplier
+            current: 1.0,        // ocean-current strength
+            count: 7,            // visible jellyfish
+            tentacleLength: 1.0, // tentacle length multiplier
+            hue: 250,            // base hue
+            hueSpread: 60,       // per-individual hue deviation
+            saturation: 75,
+            glow: 1.0
+        };
+
+        let defaultParams = {...params};
+
+        const FORMAT = {
+            speed: v => v.toFixed(2) + '×',
+            current: v => v.toFixed(2),
+            count: v => String(v),
+            tentacleLength: v => v.toFixed(2),
+            hue: v => v + '°',
+            hueSpread: v => '±' + v + '°',
+            saturation: v => v + '%',
+            glow: v => v.toFixed(2)
+        };
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // SYSTEM STATE
+        // ═══════════════════════════════════════════════════════════════════════
+
+        const W = 1200, H = 1200;
+        const MAX_JELLIES = 14;   // always simulated, so the count slider never reshuffles the sea
+        const WARMUP_TICKS = 150;
+
+        let ctx;
+        let jellies = [], drawOrder = [], motes = [], rays = [];
+        let simT = 0;             // simulation time in ticks (1 tick = 1/60 s at speed 1)
+        let dtPrev = 1;
+        let currentDir = 0;       // dominant current direction for this seed
+
+        function setup() {
+            let canvas = createCanvas(W, H);
+            canvas.parent('canvas-container');
+            pixelDensity(1);
+            ctx = drawingContext;
+            initializeSystem();
+            document.querySelector('.loading').style.display = 'none';
+        }
+
+        function initializeSystem() {
+            randomSeed(params.seed);
+            noiseSeed(params.seed);
+            simT = 0;
+            dtPrev = 1;
+
+            currentDir = (random() < 0.5 ? 0 : PI) + random(-0.45, 0.45);
+
+            // Best-candidate placement: each new jellyfish takes the most open water
+            jellies = [];
+            const placed = [];
+            for (let i = 0; i < MAX_JELLIES; i++) {
+                let best = null, bestD = -1;
+                for (let t = 0; t < 14; t++) {
+                    const x = random(W * 0.08, W * 0.92);
+                    const y = random(H * 0.12, H * 1.05);
+                    let d = Infinity;
+                    for (const p of placed) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
+                    if (d > bestD) { bestD = d; best = { x, y }; }
+                }
+                placed.push(best);
+                jellies.push(new Jelly(i, best.x, best.y));
+            }
+            drawOrder = jellies.slice().sort((a, b) => a.z - b.z);
+
+            motes = [];
+            for (let i = 0; i < 300; i++) motes.push(new Mote());
+
+            rays = [];
+            for (let i = 0; i < 6; i++) {
+                rays.push({
+                    x: random(-0.05, 1.05) * W,
+                    w: random(30, 140),
+                    spread: random(1.8, 3.2),
+                    lean: random(-0.22, 0.22),
+                    a: random(0.5, 1),
+                    ph: random(1000)
+                });
+            }
+
+            // Let tentacles settle before the first visible frame (deterministic)
+            for (let i = 0; i < WARMUP_TICKS; i++) step(1);
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // FIELD + HELPERS
+        // ═══════════════════════════════════════════════════════════════════════
+
+        function currentAt(x, y) {
+            const a = currentDir + (noise(x * 0.0013, y * 0.0013, simT * 0.0008) - 0.5) * TAU * 1.4;
+            const m = 0.12 + 0.38 * noise(x * 0.0021 + 300, y * 0.0021, simT * 0.0011);
+            return { x: Math.cos(a) * m, y: Math.sin(a) * m * 0.55 };
+        }
+
+        // Asymmetric pulse: brisk contraction (eased out), long cubic relaxation
+        function pulseShape(p) {
+            const k = 0.28;
+            if (p < k) {
+                const q = p / k;
+                return 1 - Math.pow(1 - q, 3);
+            }
+            const q = (p - k) / (1 - k);
+            const e = q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
+            return 1 - e;
+        }
+
+        function wrapHue(h) { return ((h % 360) + 360) % 360; }
+
+        function hsla(h, s, l, a) {
+            return 'hsla(' + wrapHue(h).toFixed(1) + ',' + Math.min(100, Math.max(0, s)).toFixed(1) + '%,' +
+                   l.toFixed(1) + '%,' + Math.min(1, Math.max(0, a)).toFixed(3) + ')';
+        }
+
+        // Background hue: deep ocean blue, tinted 30% toward the chosen hue
+        function waterHue() {
+            let d = ((params.hue - 215 + 540) % 360) - 180;
+            return wrapHue(215 + d * 0.3);
+        }
+
+        function makeChain(len, segs) {
+            return {
+                len, segs,
+                x: new Float32Array(segs + 1), y: new Float32Array(segs + 1),
+                px: new Float32Array(segs + 1), py: new Float32Array(segs + 1),
+                ph: random(TAU)
+            };
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // JELLYFISH
+        // ═══════════════════════════════════════════════════════════════════════
+
+        class Jelly {
+            constructor(id, x, y) {
+                this.id = id;
+                this.z = random(0.5, 1.15);                 // depth: far (small, dim) → near
+                this.r = random(62, 108) * this.z;           // bell radius
+                this.pos = createVector(x, y);              // centre of the bell margin
+                this.vel = createVector(0, 0);
+                this.heading = -HALF_PI + random(-0.35, 0.35);
+                this.phase = random(1);
+                this.freq = random(0.42, 0.66);             // pulses per second
+                this.hueOff = random(-1, 1);
+                this.lappets = 2 * floor(random(6, 10));
+                this.noiseOff = random(1000);
+                this.c = 0; this.prevC = 0;
+                this.w = this.r; this.h = this.r * 0.7;
+
+                this.tentacles = [];
+                const nT = floor(random(16, 26));
+                for (let j = 0; j < nT; j++) {
+                    const T = makeChain(this.r * random(3.2, 7.5), 20);
+                    T.u = map(j, 0, nT - 1, -0.94, 0.94) + random(-0.02, 0.02);
+                    this.tentacles.push(T);
+                }
+
+                this.arms = [];
+                for (let k = 0; k < 4; k++) {
+                    const A = makeChain(this.r * random(1.6, 2.7), 12);
+                    A.ox = map(k, 0, 3, -0.17, 0.17);
+                    A.width = this.r * random(0.08, 0.13);
+                    this.arms.push(A);
+                }
+
+                // Hang every chain straight behind the bell
+                const b = this.basis();
+                for (const T of this.tentacles) this.hangChain(T, this.toWorld(b, T.u * this.w * 0.95, this.marginY(T.u)), b);
+                for (const A of this.arms) this.hangChain(A, this.toWorld(b, A.ox * this.w, this.r * 0.02), b);
+            }
+
+            basis() {
+                const fx = Math.cos(this.heading), fy = Math.sin(this.heading);
+                return { fx, fy, sx: -fy, sy: fx, bx: -fx, by: -fy };
+            }
+
+            // local: +x = side, +y = backwards (toward tentacles); dome extends toward -y
+            toWorld(b, lx, ly) {
+                return { x: this.pos.x + b.sx * lx + b.bx * ly, y: this.pos.y + b.sy * lx + b.by * ly };
+            }
+
+            // Margin profile: a hollow subumbrella with scalloped lappets
+            marginY(u) {
+                return -this.r * 0.10 * (1 - u * u) * (0.55 + 0.45 * this.c)
+                       + this.r * 0.022 * Math.abs(Math.sin(u * this.lappets * HALF_PI));
+            }
+
+            hangChain(C, a, b) {
+                const seg = C.len / C.segs;
+                for (let i = 0; i <= C.segs; i++) {
+                    C.x[i] = C.px[i] = a.x + b.bx * seg * i;
+                    C.y[i] = C.py[i] = a.y + b.by * seg * i;
+                }
+            }
+
+            shift(dx, dy) {
+                this.pos.x += dx; this.pos.y += dy;
+                for (const C of this.tentacles.concat(this.arms)) {
+                    for (let i = 0; i <= C.segs; i++) {
+                        C.x[i] += dx; C.px[i] += dx; C.y[i] += dy; C.py[i] += dy;
+                    }
+                }
+            }
+
+            update(dt, ratio) {
+                const k = params.current * this.z;
+
+                // Pulse
+                this.phase = (this.phase + this.freq * dt / 60) % 1;
+                this.prevC = this.c;
+                this.c = pulseShape(this.phase);
+                this.w = this.r * (1 - 0.2 * this.c);
+                this.h = this.r * (0.7 + 0.2 * this.c);
+
+                // Thrust comes only from the act of contracting
+                const fx = Math.cos(this.heading), fy = Math.sin(this.heading);
+                const dc = this.c - this.prevC;
+                if (dc > 0) {
+                    this.vel.x += fx * dc * this.r * 0.028;
+                    this.vel.y += fy * dc * this.r * 0.028;
+                }
+                this.vel.y += 0.0022 * dt;                      // slightly negatively buoyant
+                const damp = Math.pow(0.965, dt);
+                this.vel.x *= damp; this.vel.y *= damp;
+
+                const cur = currentAt(this.pos.x, this.pos.y);
+                this.pos.x += (this.vel.x + cur.x * k) * dt;
+                this.pos.y += (this.vel.y + cur.y * k) * dt;
+
+                // Lazy steering: mostly upward, wandering with noise, leaning with the current
+                const target = -HALF_PI + (noise(this.noiseOff, simT * 0.0012) - 0.5) * 1.9 + cur.x * k * 0.3;
+                this.heading += (target - this.heading) * 0.012 * dt;
+
+                this.wrap();
+
+                // Chains
+                const b = this.basis();
+                const tl = params.tentacleLength;
+                for (const T of this.tentacles) {
+                    const a = this.toWorld(b, T.u * this.w * 0.95, this.marginY(T.u));
+                    this.simChain(T, a, b, dt, ratio, cur, k, T.len / T.segs * tl, 0.94, 0.006, 0.055);
+                }
+                for (const A of this.arms) {
+                    const a = this.toWorld(b, A.ox * this.w, this.r * 0.02);
+                    this.simChain(A, a, b, dt, ratio, cur, k, A.len / A.segs * (0.6 + 0.4 * tl), 0.9, 0.005, 0.07);
+                }
+            }
+
+            simChain(C, anchor, b, dt, ratio, cur, k, segLen, dampBase, sink, waveAmp) {
+                const n = C.segs;
+                const damp = Math.pow(dampBase, dt);
+                const drift = 1 - dampBase;             // matches the body's drift at terminal velocity
+                C.x[0] = C.px[0] = anchor.x;
+                C.y[0] = C.py[0] = anchor.y;
+                const dt2 = dt * dt;
+                for (let i = 1; i <= n; i++) {
+                    const vx = (C.x[i] - C.px[i]) * ratio * damp;
+                    const vy = (C.y[i] - C.py[i]) * ratio * damp;
+                    C.px[i] = C.x[i]; C.py[i] = C.y[i];
+                    const t = i / n;
+                    const wave = (Math.sin(simT * 0.04 - i * 0.42 + C.ph) + 0.5 * Math.sin(simT * 0.023 - i * 0.17 + C.ph * 1.7)) * waveAmp * t;
+                    C.x[i] += vx + (cur.x * k * drift + b.sx * wave) * dt2;
+                    C.y[i] += vy + (cur.y * k * drift + b.sy * wave + sink) * dt2;
+                }
+                // Follow-the-leader length constraint
+                for (let i = 1; i <= n; i++) {
+                    const dx = C.x[i] - C.x[i - 1], dy = C.y[i] - C.y[i - 1];
+                    const d = Math.hypot(dx, dy) || 1e-6;
+                    C.x[i] = C.x[i - 1] + dx / d * segLen;
+                    C.y[i] = C.y[i - 1] + dy / d * segLen;
+                }
+            }
+
+            wrap() {
+                const tail = this.r * 7.5 * params.tentacleLength + this.r;
+                if (this.pos.y < -tail) this.shift(0, H + this.r * 1.3 - this.pos.y);
+                else if (this.pos.y > H + tail) this.shift(0, -this.r * 1.3 - this.pos.y);
+                const mx = this.r * 3;
+                if (this.pos.x < -mx) this.shift(W + 2 * mx, 0);
+                else if (this.pos.x > W + mx) this.shift(-W - 2 * mx, 0);
+            }
+
+            bellPath(sc) {
+                const w = this.w * sc, h = this.h * sc, N = 40;
+                ctx.beginPath();
+                for (let i = 0; i <= N; i++) {
+                    const a = PI + PI * i / N;
+                    const x = Math.cos(a) * w;
+                    const y = -Math.pow(Math.abs(Math.sin(a)), 0.8) * h;
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                for (let i = 0; i <= N; i++) {
+                    const u = 1 - 2 * i / N;
+                    ctx.lineTo(u * w, this.marginY(u) * sc);
+                }
+                ctx.closePath();
+            }
+
+            render() {
+                const hue = params.hue + this.hueOff * params.hueSpread;
+                const sat = params.saturation;
+                const g = params.glow;
+                const df = map(this.z, 0.5, 1.15, 0.5, 1);   // depth fade
+                const A = g * df;
+
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Tentacles: fine filaments fading toward the tips
+                ctx.lineWidth = Math.max(0.6, 1.25 * this.z);
+                for (const T of this.tentacles) {
+                    const n = T.segs;
+                    const grad = ctx.createLinearGradient(T.x[0], T.y[0], T.x[n], T.y[n]);
+                    grad.addColorStop(0, hsla(hue + 10, sat, 74, 0.75 * A));
+                    grad.addColorStop(0.45, hsla(hue + 25, sat, 64, 0.32 * A));
+                    grad.addColorStop(1, hsla(hue + 40, sat, 55, 0));
+                    ctx.strokeStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(T.x[0], T.y[0]);
+                    for (let i = 1; i < n; i++) {
+                        ctx.quadraticCurveTo(T.x[i], T.y[i], (T.x[i] + T.x[i + 1]) / 2, (T.y[i] + T.y[i + 1]) / 2);
+                    }
+                    ctx.lineTo(T.x[n], T.y[n]);
+                    ctx.stroke();
+                }
+
+                // Oral arms: frilled ribbons
+                for (const C of this.arms) {
+                    const n = C.segs;
+                    const L = [], R = [];
+                    for (let i = 0; i <= n; i++) {
+                        const i0 = Math.max(0, i - 1), i1 = Math.min(n, i + 1);
+                        let tx = C.x[i1] - C.x[i0], ty = C.y[i1] - C.y[i0];
+                        const tl = Math.hypot(tx, ty) || 1;
+                        const nx = -ty / tl, ny = tx / tl;
+                        const t = i / n;
+                        const wi = C.width * Math.pow(1 - t, 0.6) * (0.75 + 0.25 * Math.sin(simT * 0.05 + i * 0.9 + C.ph));
+                        const frill = Math.sin(i * 1.7 + simT * 0.06 + C.ph) * C.width * 0.45 * t;
+                        L.push([C.x[i] + nx * (wi + frill), C.y[i] + ny * (wi + frill)]);
+                        R.push([C.x[i] - nx * (wi - frill), C.y[i] - ny * (wi - frill)]);
+                    }
+                    const grad = ctx.createLinearGradient(C.x[0], C.y[0], C.x[n], C.y[n]);
+                    grad.addColorStop(0, hsla(hue + 5, sat, 66, 0.3 * A));
+                    grad.addColorStop(1, hsla(hue + 30, sat, 58, 0));
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(L[0][0], L[0][1]);
+                    for (let i = 1; i <= n; i++) ctx.lineTo(L[i][0], L[i][1]);
+                    for (let i = n; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Bell
+                ctx.save();
+                ctx.translate(this.pos.x, this.pos.y);
+                ctx.rotate(this.heading + HALF_PI + Math.sin(this.phase * TAU) * 0.03);
+
+                const w = this.w, h = this.h;
+                const layers = [[1.0, 0.18], [0.84, 0.13], [0.66, 0.11], [0.46, 0.1]];
+                for (let li = 0; li < layers.length; li++) {
+                    const [sc, a] = layers[li];
+                    if (li === 0) {
+                        ctx.shadowBlur = this.r * 0.55 * g;
+                        ctx.shadowColor = hsla(hue, sat, 60, 0.55 * df);
+                    }
+                    const rg = ctx.createRadialGradient(0, -h * 0.5 * sc, 0, 0, -h * 0.3 * sc, w * sc);
+                    rg.addColorStop(0, hsla(hue - 10, sat * 0.5, 82, a * 1.7 * A));
+                    rg.addColorStop(1, hsla(hue, sat, 55, a * A));
+                    ctx.fillStyle = rg;
+                    this.bellPath(sc);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                // Radial canals
+                ctx.strokeStyle = hsla(hue + 15, sat, 75, 0.12 * A);
+                ctx.lineWidth = 0.8 * this.z;
+                for (let i = 0; i < 8; i++) {
+                    const u = map(i, 0, 7, -0.88, 0.88);
+                    ctx.beginPath();
+                    ctx.moveTo(u * w * 0.15, -h * 0.62);
+                    ctx.quadraticCurveTo(u * w * 0.75, -h * 0.55, u * w * 0.93, this.marginY(u));
+                    ctx.stroke();
+                }
+
+                // Four horseshoe gonads
+                ctx.strokeStyle = hsla(hue + 40, sat + 15, 74, 0.2 * A);
+                ctx.lineWidth = 1.5 * this.z;
+                for (let k = 0; k < 4; k++) {
+                    const o = (k - 1.5) / 1.5;                  // -1 … 1, outer pair seen obliquely
+                    ctx.beginPath();
+                    ctx.ellipse(o * w * 0.36, -h * (0.36 - 0.1 * Math.abs(o)), w * (0.11 - 0.035 * Math.abs(o)), h * 0.15,
+                                o * 0.5, PI * 0.65, PI * 2.35);
+                    ctx.stroke();
+                }
+
+                // Rim
+                ctx.strokeStyle = hsla(hue + 15, sat, 82, 0.6 * A);
+                ctx.lineWidth = 1.4 * this.z;
+                this.bellPath(1);
+                ctx.stroke();
+
+                // Eight rhopalia on the margin
+                ctx.fillStyle = hsla(hue + 30, sat, 88, 0.75 * A);
+                const rs = [-0.9, -0.65, -0.4, -0.15, 0.15, 0.4, 0.65, 0.9];
+                for (const u of rs) {
+                    ctx.beginPath();
+                    ctx.arc(u * w, this.marginY(u), 1.7 * this.z, 0, TAU);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // MARINE SNOW
+        // ═══════════════════════════════════════════════════════════════════════
+
+        class Mote {
+            constructor() {
+                this.x = random(W); this.y = random(H);
+                this.z = random(0.25, 1);
+                this.s = random(0.6, 2.4) * this.z;
+                this.tw = random(0.5, 2);
+                this.ph = random(TAU);
+            }
+            update(dt) {
+                const c = currentAt(this.x, this.y);
+                const k = params.current * this.z * 0.8;
+                this.x += c.x * k * dt;
+                this.y += (c.y * k + 0.07 * this.z) * dt;
+                if (this.x < -5) this.x += W + 10; else if (this.x > W + 5) this.x -= W + 10;
+                if (this.y > H + 5) this.y -= H + 10; else if (this.y < -5) this.y += H + 10;
+            }
+            render(wh) {
+                const a = (0.1 + 0.32 * this.z) * (0.55 + 0.45 * Math.sin(simT * 0.02 * this.tw + this.ph));
+                ctx.fillStyle = hsla(wh + 20, 30, 85, a * (0.6 + 0.4 * params.glow));
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.s, 0, TAU);
+                ctx.fill();
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // LOOP
+        // ═══════════════════════════════════════════════════════════════════════
+
+        function step(dt) {
+            simT += dt;
+            const ratio = dt / dtPrev;
+            for (const j of jellies) j.update(dt, ratio);
+            for (const m of motes) m.update(dt);
+            dtPrev = dt;
+        }
+
+        function renderWater() {
+            const wh = waterHue();
+            ctx.globalCompositeOperation = 'source-over';
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, hsla(wh, 55, 13, 1));
+            bg.addColorStop(0.5, hsla(wh + 10, 65, 6, 1));
+            bg.addColorStop(1, hsla(wh + 20, 70, 2.5, 1));
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Light shafts from the surface
+            ctx.globalCompositeOperation = 'lighter';
+            for (const r of rays) {
+                const x0 = r.x + (noise(r.ph, simT * 0.0006) - 0.5) * 240;
+                const x1 = x0 + r.lean * H;
+                const bw = r.w * r.spread;
+                const flick = 0.6 + 0.4 * noise(r.ph + 50, simT * 0.004);
+                const gr = ctx.createLinearGradient(0, 0, 0, H * 0.8);
+                gr.addColorStop(0, hsla(wh - 10, 45, 72, 0.06 * r.a * flick));
+                gr.addColorStop(1, hsla(wh, 45, 60, 0));
+                ctx.fillStyle = gr;
+                ctx.beginPath();
+                ctx.moveTo(x0 - r.w / 2, 0);
+                ctx.lineTo(x0 + r.w / 2, 0);
+                ctx.lineTo(x1 + bw / 2, H * 0.8);
+                ctx.lineTo(x1 - bw / 2, H * 0.8);
+                ctx.closePath();
+                ctx.fill();
+            }
+            return wh;
+        }
+
+        function draw() {
+            step(params.speed);
+
+            const wh = renderWater();
+
+            ctx.globalCompositeOperation = 'lighter';
+            for (const m of motes) if (m.z < 0.6) m.render(wh);
+            for (const j of drawOrder) if (j.id < params.count) j.render();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const m of motes) if (m.z >= 0.6) m.render(wh);
+
+            // Vignette
+            ctx.globalCompositeOperation = 'source-over';
+            const vg = ctx.createRadialGradient(W / 2, H * 0.42, W * 0.28, W / 2, H * 0.5, W * 0.78);
+            vg.addColorStop(0, 'rgba(0,0,0,0)');
+            vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+            ctx.fillStyle = vg;
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // UI CONTROL HANDLERS — every parameter applies live, no restart needed
+        // ═══════════════════════════════════════════════════════════════════════
+
+        function updateParam(paramName, value) {
+            const v = paramName === 'count' || paramName === 'hue' || paramName === 'hueSpread' || paramName === 'saturation'
+                ? parseInt(value) : parseFloat(value);
+            params[paramName] = v;
+            document.getElementById(paramName + '-value').textContent = FORMAT[paramName](v);
+        }
+
+        function syncControls() {
+            for (const key of Object.keys(FORMAT)) {
+                document.getElementById(key).value = params[key];
+                document.getElementById(key + '-value').textContent = FORMAT[key](params[key]);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // SEED CONTROL FUNCTIONS - ALWAYS KEEP THESE
+        // ═══════════════════════════════════════════════════════════════════════
+
+        function updateSeedDisplay() {
+            document.getElementById('seed-input').value = params.seed;
+        }
+
+        function updateSeed() {
+            let input = document.getElementById('seed-input');
+            let newSeed = parseInt(input.value);
+            if (newSeed && newSeed > 0) {
+                params.seed = newSeed;
+                initializeSystem();
+            } else {
+                updateSeedDisplay();
+            }
+        }
+
+        function previousSeed() {
+            params.seed = Math.max(1, params.seed - 1);
+            updateSeedDisplay();
+            initializeSystem();
+        }
+
+        function nextSeed() {
+            params.seed = params.seed + 1;
+            updateSeedDisplay();
+            initializeSystem();
+        }
+
+        function randomSeedAndUpdate() {
+            params.seed = Math.floor(Math.random() * 999999) + 1;
+            updateSeedDisplay();
+            initializeSystem();
+        }
+
+        function resetParameters() {
+            params = {...defaultParams};
+            syncControls();
+            updateSeedDisplay();
+            initializeSystem();
+        }
+
+        window.addEventListener('load', function() {
+            updateSeedDisplay();
+            syncControls();
+        });
+    </script>
+</body>
+</html>
