@@ -1,0 +1,13 @@
+{
+  "name": "clayme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "내 사진을 클레이 3D 스타일로 바꿔주는 앱 (fal.ai Nano Banana 3 Edit)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
