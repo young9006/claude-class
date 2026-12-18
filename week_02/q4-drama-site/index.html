@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>그럼에도, 찬란하게 | 공식 홈페이지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #f6eddc;
+    --paper: #fbf6ec;
+    --ink: #3b2a1e;
+    --muted: #7a6350;
+    --amber: #c9873a;
+    --honey: #e8c27a;
+    --red: #b8432f;
+    --line: #e3d3b8;
+    --serif: "Gowun Batang", serif;
+    --sans: "Gowun Dodum", "Apple SD Gothic Neo", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.8;
+    word-break: keep-all;
+  }
+  /* 필름 입자감 */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; }
+
+  /* 상단 내비 */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px clamp(20px, 5vw, 64px);
+    background: rgba(246, 237, 220, .92); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .logo { font-family: var(--serif); font-weight: 700; font-size: 17px; text-decoration: none; }
+  nav ul { display: flex; gap: clamp(14px, 3vw, 32px); list-style: none; font-size: 15px; }
+  nav ul a { text-decoration: none; color: var(--muted); }
+  nav ul a:hover { color: var(--red); }
+
+  section { padding: clamp(64px, 10vw, 120px) clamp(20px, 5vw, 64px); }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { font-size: 13px; letter-spacing: .25em; color: var(--amber); margin-bottom: 14px; }
+  h2 { font-family: var(--serif); font-size: clamp(28px, 4vw, 40px); line-height: 1.35; margin-bottom: 28px; }
+
+  /* 히어로 */
+  .hero { padding-top: clamp(40px, 6vw, 72px); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+  .poster { position: relative; border-radius: 4px; overflow: hidden; box-shadow: 0 24px 60px rgba(59, 42, 30, .25); background: var(--honey); aspect-ratio: 2 / 3; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; }
+  .poster::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(70, 44, 24, .62) 0%, rgba(70, 44, 24, .25) 30%, rgba(70, 44, 24, 0) 45%, rgba(70, 44, 24, 0) 85%, rgba(50, 32, 18, .45) 100%);
+  }
+  .poster .ptitle {
+    position: absolute; inset: 0 0 auto 0; padding: 9% 8% 0; text-align: center; color: #fffaf0;
+    text-shadow: 0 2px 14px rgba(59, 42, 30, .55);
+  }
+  .poster .ptitle small { display: block; font-size: clamp(11px, 1.2vw, 14px); letter-spacing: .3em; margin-bottom: 8px; }
+  .poster .ptitle strong { font-family: var(--serif); font-size: clamp(26px, 3.6vw, 44px); line-height: 1.25; }
+  .poster .pdate { position: absolute; bottom: 4%; left: 0; right: 0; text-align: center; color: #fffaf0; font-size: clamp(11px, 1.1vw, 13px); letter-spacing: .2em; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  .hero h1 { font-family: var(--serif); font-size: clamp(38px, 6vw, 68px); line-height: 1.2; margin-bottom: 20px; }
+  .hero h1 em { font-style: normal; color: var(--red); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 36px; }
+  .meta span { font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted); }
+  .logline {
+    font-family: var(--serif); font-size: clamp(19px, 2.2vw, 24px); line-height: 1.7;
+    padding-left: 20px; border-left: 3px solid var(--amber); margin-bottom: 36px;
+  }
+  .btn { display: inline-block; padding: 12px 26px; background: var(--ink); color: var(--cream); text-decoration: none; border-radius: 999px; font-size: 15px; }
+  .btn:hover { background: var(--red); }
+
+  /* 기획 의도 */
+  .intent { background: var(--paper); }
+  .intent .wrap { max-width: 760px; }
+  .intent p { font-size: 17px; margin-bottom: 20px; }
+  .intent .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 40px; text-align: center; }
+  .intent .types div { padding: 18px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--cream); font-family: var(--serif); font-size: 17px; }
+  .intent .types small { display: block; font-family: var(--sans); font-size: 12px; color: var(--muted); }
+
+  /* 등장인물 */
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .card { background: var(--paper); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; transition: transform .25s; }
+  .card:hover { transform: translateY(-6px); }
+  .card .photo { aspect-ratio: 3 / 4; background-image: url("images/ep01_02_birthday_cake.png"); background-repeat: no-repeat; background-size: 450% auto; }
+  .card .body { padding: 20px 20px 24px; flex: 1; }
+  .card .tags { display: flex; gap: 6px; margin-bottom: 10px; }
+  .card .tags span { font-size: 11px; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; background: var(--honey); color: var(--ink); }
+  .card .tags span.job { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .card h3 { font-family: var(--serif); font-size: 26px; margin-bottom: 4px; }
+  .card .role { font-size: 14px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+  .card blockquote { font-family: var(--serif); font-size: 15px; color: var(--red); margin-bottom: 14px; line-height: 1.6; }
+  .card p { font-size: 14px; line-height: 1.7; }
+
+  /* 1화 */
+  .ep { background: var(--ink); color: var(--cream); }
+  .ep .eyebrow { color: var(--honey); }
+  .ep .lead { max-width: 760px; font-size: 17px; margin-bottom: 48px; color: #ead9bd; }
+  .stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 64px; }
+  .stills figure { border-radius: 4px; overflow: hidden; background: #2a1e15; }
+  .stills img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .stills figcaption { padding: 12px 14px; font-size: 13px; color: #cbb796; }
+  .quotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .quote { border-top: 1px solid rgba(232, 194, 122, .4); padding-top: 22px; }
+  .quote p { font-family: var(--serif); font-size: clamp(20px, 2vw, 24px); line-height: 1.55; margin-bottom: 12px; color: #fff6e6; }
+  .quote span { font-size: 13px; color: var(--honey); }
+
+  /* 회차 */
+  .list { columns: 2; column-gap: 48px; }
+  .list li { break-inside: avoid; list-style: none; display: flex; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); font-family: var(--serif); font-size: 17px; }
+  .list li b { color: var(--amber); font-weight: 400; min-width: 40px; }
+
+  footer { padding: 48px 20px; text-align: center; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns: 1fr; }
+    .poster { max-width: 420px; margin: 0 auto; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .stills, .quotes { grid-template-columns: 1fr; }
+    .list { columns: 1; }
+  }
+  @media (max-width: 560px) {
+    nav ul { display: none; }
+    .cards { grid-template-columns: 1fr; }
+    .intent .types { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#top">그럼에도, 찬란하게</a>
+  <ul>
+    <li><a href="#intent">기획 의도</a></li>
+    <li><a href="#characters">등장인물</a></li>
+    <li><a href="#ep1">1화</a></li>
+    <li><a href="#episodes">회차 안내</a></li>
+  </ul>
+</nav>
+
+<!-- 히어로: 포스터 + 로그라인 -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="poster">
+      <img src="images/poster.png" alt="공방에서 어깨동무를 하고 웃는 네 친구의 메인 포스터">
+      <div class="ptitle">
+        <strong>그럼에도,<br>찬란하게</strong>
+      </div>
+      <div class="pdate">12부작 휴먼 우정 드라마</div>
+    </div>
+    <div>
+      <p class="eyebrow">ORIGINAL DRAMA · 12 EPISODES</p>
+      <h1>그럼에도,<br><em>찬란하게</em></h1>
+      <div class="meta">
+        <span>휴먼</span><span>우정</span><span>일상 코미디</span><span>12부작</span><span>서울 연남동 · 여의도 · 판교 · 성수동</span>
+      </div>
+      <p class="logline">
+        고2 때 만나 25년째 친구인 마흔두 살 여자 넷.<br>
+        인생 한가운데서 저마다 흔들리는 일 년 동안, 넷은 서로를 붙잡는다.
+      </p>
+      <a class="btn" href="#ep1">1화 미리 보기</a>
+    </div>
+  </div>
+</section>
+
+<!-- 기획 의도 -->
+<section class="intent" id="intent">
+  <div class="wrap">
+    <p class="eyebrow">PLANNING</p>
+    <h2>기획 의도</h2>
+    <p>마흔둘은 애매한 나이다. 젊다고 하기엔 무릎이 아프고, 늙었다고 하기엔 아직 해 보고 싶은 게 많다. 일과 가족, 부모의 노년이 한꺼번에 밀려오는 시기에 "나"를 들여다볼 시간은 늘 맨 뒤로 밀린다.</p>
+    <p>이 드라마는 네 가지 다른 방식으로 사는 여자들이 서로의 방식을 답답해하고, 부딪치고, 끝내 인정하게 되는 이야기다. 누가 옳은지는 중요하지 않다. 넷이라서 버틸 수 있었다는 것, 그게 이 이야기가 하고 싶은 말이다.</p>
+    <div class="types">
+      <div>계획하는 사람<small>수정 · INTJ</small></div>
+      <div>지키는 사람<small>지현 · ISTJ</small></div>
+      <div>느끼는 사람<small>지혜 · ISFP</small></div>
+      <div>저지르는 사람<small>은영 · ENTP</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 등장인물 -->
+<section id="characters">
+  <div class="wrap">
+    <p class="eyebrow">CHARACTERS</p>
+    <h2>등장인물</h2>
+    <div class="cards">
+      <article class="card">
+        <div class="photo" style="background-position: 50% 42%;" role="img" aria-label="지현"></div>
+        <div class="body">
+          <div class="tags"><span>ISTJ</span><span class="job">직장인</span></div>
+          <h3>지현</h3>
+          <p class="role">중견 제약회사 재무팀 차장 · 17년째 한 회사</p>
+          <blockquote>"약속은 7시고, 나는 6시 50분에 와 있었어."</blockquote>
+          <p>단발에 금테 안경, 옷장엔 무채색뿐. 가계부를 15년째 엑셀로 쓰고 넷의 여행 경비 정산을 도맡는다. 걱정을 잔소리로 하는 사람. 올해, 엄마의 깜빡임이 잦아진다.</p>
+        </div>
+      </article>
+      <article class="card">
+        <div class="photo" style="background-position: 20% 38%;" role="img" aria-label="수정"></div>
+        <div class="body">
+          <div class="tags"><span>INTJ</span><span class="job">직장인</span></div>
+          <h3>수정</h3>
+          <p class="role">판교 IT 대기업 전략기획실 팀장 · 최연소 임원 후보</p>
+          <blockquote>"감정은 알겠고, 그래서 대안이 뭔데?"</blockquote>
+          <p>170cm, 블랙 터틀넥, 무표정. 5년 단위 인생 계획표대로 살아왔다. 고양이 '분기'와 산다. 임원 승진 조건으로 자기 팀 구조조정을 떠안게 된다.</p>
+        </div>
+      </article>
+      <article class="card">
+        <div class="photo" style="background-position: 88% 40%;" role="img" aria-label="지혜"></div>
+        <div class="body">
+          <div class="tags"><span>ISFP</span><span class="job">사업가</span></div>
+          <h3>지혜</h3>
+          <p class="role">연남동 도자기·플라워 공방 「소소담」 대표 · 8년차</p>
+          <blockquote>"그냥… 오늘 하늘이 예뻐서 문 닫고 나왔어."</blockquote>
+          <p>넷 중 제일 예쁘고 다정한 사람. 손톱 밑엔 늘 흙이 조금. 싫은 소리를 못 하고 혼자 삭인다. 건물주가 바뀌며 임대료 두 배 통보를 받는다.</p>
+        </div>
+      </article>
+      <article class="card">
+        <div class="photo" style="background-position: 68% 32%;" role="img" aria-label="은영"></div>
+        <div class="body">
+          <div class="tags"><span>ENTP</span><span class="job">사업가</span></div>
+          <h3>은영</h3>
+          <p class="role">성수동 브랜딩 스타트업 「은근히」 대표 · 창업 3회차</p>
+          <blockquote>"야, 나 방금 사업 아이템 또 떠올랐어. 이건 진짜야."</blockquote>
+          <p>픽시컷에 큼직한 귀걸이, 원색 재킷. 일 벌이는 건 1등, 마무리는 꼴찌. 첫 대형 투자를 앞두고 무리하게 확장하다 처음으로 "도와줘"를 말하게 된다.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 1화 -->
+<section class="ep" id="ep1">
+  <div class="wrap">
+    <p class="eyebrow">EPISODE 01</p>
+    <h2>1화 「마흔둘 생일 파티는 망했다」</h2>
+    <p class="lead">지현의 생일. 6개월 전에 잡아 둔 레스토랑 예약을 은영이 당일에 바꿔 버리고, 수정은 임원 회의로 1시간, 지혜는 손님 때문에 2시간이나 늦는다. 혼자 50분을 기다린 지현이 처음으로 화를 낸다. 그날 밤, 넷은 결국 지혜의 공방에 모여 편의점 케이크에 초를 꽂는데, 지혜의 앞치마에서 '내용증명'이 적힌 하얀 봉투가 떨어진다.</p>
+    <div class="stills">
+      <figure>
+        <img src="images/ep01_01_waiting_alone.png" alt="식당에서 혼자 손목시계를 보는 지현">
+        <figcaption>S#3. 세 친구를 기다리는 지현</figcaption>
+      </figure>
+      <figure>
+        <img src="images/ep01_02_birthday_cake.png" alt="공방에서 조각 케이크에 초를 켜고 소원을 비는 지현과 친구들">
+        <figcaption>S#7. 편의점 케이크와 네 개의 초</figcaption>
+      </figure>
+      <figure>
+        <img src="images/ep01_03_certified_letter.png" alt="바닥에 떨어진 봉투를 줍는 지혜와 놀란 세 친구">
+        <figcaption>S#7. 떨어진 내용증명</figcaption>
+      </figure>
+    </div>
+    <p class="eyebrow">BEST LINES</p>
+    <div class="quotes">
+      <div class="quote">
+        <p>"나는 너희한테 맞추는 사람이야? 늘?"</p>
+        <span>— 지현, 50분을 혼자 기다린 뒤</span>
+      </div>
+      <div class="quote">
+        <p>"말하면 안 이뤄지는 거 몰라?"<br>"그거 통계적 근거 없어."</p>
+        <span>— 지현과 수정, 소원을 빌며</span>
+      </div>
+      <div class="quote">
+        <p>"…케이크 먹자. 녹아."</p>
+        <span>— 지혜, 봉투를 감추며</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 회차 안내 -->
+<section id="episodes">
+  <div class="wrap">
+    <p class="eyebrow">EPISODES</p>
+    <h2>회차 안내</h2>
+    <ol class="list">
+      <li><b>01</b>마흔둘 생일 파티는 망했다</li>
+      <li><b>02</b>임대료 두 배</li>
+      <li><b>03</b>분기 보고서와 고양이</li>
+      <li><b>04</b>엄마가 내 이름을 잊었다</li>
+      <li><b>05</b>은근히, 대박 아니면 쪽박</li>
+      <li><b>06</b>1박 2일, 강릉</li>
+      <li><b>07</b>정리 안 되는 일</li>
+      <li><b>08</b>수정의 선택</li>
+      <li><b>09</b>규칙 4조가 깨지던 날</li>
+      <li><b>10</b>각자의 방</li>
+      <li><b>11</b>소소담, 마지막 수업</li>
+      <li><b>12</b>마흔셋, 단톡방은 여전히 시끄럽다</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  그럼에도, 찬란하게 · 오리지널 드라마 기획안 · 이미지는 AI로 생성한 콘셉트 스틸입니다.
+</footer>
+
+</body>
+</html>
